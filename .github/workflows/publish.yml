@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url || steps.third.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - name: Choose the files
@@ -30,7 +30,22 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/site
-      - id: deploy
+      # Right after the upload, GitHub sometimes doesn't find the files yet. Then it tries again.
+      - id: first
         uses: actions/deploy-pages@v5
+        continue-on-error: true
         with:
           reporting_interval: 1000
+      - if: steps.first.outcome == 'failure'
+        run: sleep 4
+      - id: second
+        if: steps.first.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+        with:
+          reporting_interval: 1000
+      - if: steps.second.outcome == 'failure'
+        run: sleep 20
+      - id: third
+        if: steps.second.outcome == 'failure'
+        uses: actions/deploy-pages@v5
